@@ -22,6 +22,12 @@ has 'E: provider' && fail "manifest declares a provider"
 has "targetSdkVersion(0x01010270)=$target_sdk" || fail "unexpected target SDK"
 has android.permission.BIND_DEVICE_ADMIN || fail "admin receiver is unprotected"
 has android.intent.action.LOCKED_BOOT_COMPLETED || fail "locked boot is not handled"
+# Android does not inherit the application flag for each component. Inspect the
+# compiled manifest so pre-unlock operation cannot silently regress.
+expected_aware=3 # application, admin receiver, boot receiver
+if [ "$screening" = true ]; then expected_aware=4; fi
+aware_count=$(grep -c 'directBootAware.*true' <<<"$manifest" || true)
+[ "$aware_count" = "$expected_aware" ] || fail "components must explicitly be direct-boot aware"
 if [ "$screening" = true ]; then
   has android.permission.BIND_SCREENING_SERVICE || fail "screening service missing"
 else

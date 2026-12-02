@@ -16,8 +16,10 @@
   platform enables the administrator first and records ownership second. The
   enable broadcast can therefore arrive early, so the receiver polls for ownership
   for up to eight seconds. A reboot applies the policy in any case.
-- **Direct boot.** All components are direct-boot aware, so the policy is re-applied
-  and calls can be screened before the first unlock.
+- **Direct boot.** Each receiver and service explicitly sets `directBootAware`;
+  the application-level flag alone did not make components aware on a tested
+  device. The policy is re-applied and calls can be screened before the first
+  unlock. APK checks require the flags on every component.
 - **Unknown call direction is rejected.** Only calls positively identified as
   outgoing are left alone.
 - **`READ_CONTACTS` is conditional.** It is declared only with the screening

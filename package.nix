@@ -8,8 +8,8 @@
 , disabledAccountTypes ? [ "com.google" ]
 , rejectIncomingCalls ? true
   # Raise versionCode for every update installed over an existing one.
-, versionCode ? 1
-, versionName ? "0.1.0"
+, versionCode ? 2
+, versionName ? "0.1.1"
 }:
 
 let

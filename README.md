@@ -15,7 +15,7 @@ by accident, and is not an absolute barrier.
 | `blockOutgoingCalls` | `true` | Adds the `DISALLOW_OUTGOING_CALLS` user restriction |
 | `disabledAccountTypes` | `[ "com.google" ]` | Disables account management for each listed account type |
 | `rejectIncomingCalls` | `true` | Includes a call-screening service that rejects incoming calls offered to it |
-| `versionCode`, `versionName` | `1`, `"0.1.0"` | Raise `versionCode` for each update |
+| `versionCode`, `versionName` | `2`, `"0.1.1"` | Raise `versionCode` for each update |
 
 The restrictions are applied when the administrator is enabled and again at each
 boot (`LOCKED_BOOT_COMPLETED` and `BOOT_COMPLETED`). Applying them repeatedly is
@@ -89,8 +89,8 @@ import source {
   blockOutgoingCalls = true;
   disabledAccountTypes = [ "com.google" ];
   rejectIncomingCalls = true;
-  versionCode = 1;
-  versionName = "0.1.0";
+  versionCode = 2;
+  versionName = "0.1.1";
 }
 ```
 
