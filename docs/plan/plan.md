@@ -118,7 +118,7 @@ nothing at runtime.
 - **Releases:** a git tag `vX.Y.Z` on the Forgejo repository, mirrored to
   GitHub. A release ships source only, plus the unsigned APK's `SHA256SUMS`.
   It never ships a signed APK.
-- **CI:** an Argo WorkflowTemplate in the `iad-ci` cluster runs
+- **CI:** the maintainer's Argo Workflows CI runs
   `nix flake check` and the `--rebuild` comparison on each push. No GitHub
   Actions, ever.
 - **Changing the application ID** creates a different app that cannot update an
@@ -181,7 +181,7 @@ nothing at runtime.
    including the SIM-dependent call checks.
 3. **Publish.** Make the Forgejo repository public, set up the GitHub push
    mirror, and tag `v0.1.1` once phase 2 results are recorded.
-4. **CI.** An Argo WorkflowTemplate in `iad-ci` for the flake checks and the
+4. **CI.** An Argo Workflows template, kept in the maintainer's private infrastructure repository, for the flake checks and the
    reproducibility check on push.
 5. **Compatibility notes.** Fold device findings back into the README. Keep a
    short table of tested Android versions and manufacturer builds, with what

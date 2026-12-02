@@ -1,0 +1,38 @@
+# NEEDLE workspace configuration for a PUBLIC repository: every push is
+# mirrored publicly. Gates fail any commit that would leak deployment details.
+
+bead_cli:
+  backend: bead-rs
+
+worker:
+  generation_max_per_dispatch: 1
+  enforce_shipped_work: true
+
+gates:
+  - type: command
+    commands:
+      - PUBLIC_HYGIENE_REQUIRE_DENYLIST=1 scripts/check-public-hygiene.sh
+      - nix flake check
+
+strands:
+  pluck:
+    enabled: true
+    exclude_labels:
+      - deferred
+      - human
+      - blocked
+  weave:
+    enabled: false
+  unravel:
+    enabled: false
+
+prompt:
+  context_files:
+    - AGENTS.md
+    - docs/plan/plan.md
+  instructions: |
+    This repository is PUBLIC. Follow AGENTS.md exactly. Above all: no
+    deployment details in files, commits or bead notes, no keys, and no adb or
+    device actions. Run scripts/check-public-hygiene.sh and nix flake check
+    before closing a bead. If no repository change is needed, record that in
+    the bead notes and close the bead without a commit.
