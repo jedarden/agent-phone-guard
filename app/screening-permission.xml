@@ -1,0 +1,3 @@
+    <!-- Needed only so the platform also offers calls from saved contacts for screening.
+         The app contains no code that reads contacts. -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
