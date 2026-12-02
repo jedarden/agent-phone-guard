@@ -8,4 +8,5 @@ import
     url = "https://github.com/${lock.owner}/${lock.repo}/archive/${lock.rev}.tar.gz";
     sha256 = lock.narHash;
   })
-  ({ config = { }; overlays = [ ]; } // args)
+  # An explicit system keeps this usable under pure evaluation.
+  ({ system = "x86_64-linux"; config = { }; overlays = [ ]; } // args)
