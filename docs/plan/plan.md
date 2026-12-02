@@ -181,8 +181,14 @@ nothing at runtime.
    including the SIM-dependent call checks.
 3. **Publish.** Make the Forgejo repository public, set up the GitHub push
    mirror, and tag `v0.1.1` once phase 2 results are recorded.
-4. **CI.** An Argo Workflows template, kept in the maintainer's private infrastructure repository, for the flake checks and the
-   reproducibility check on push.
+4. **CI.** Every push to `main` (bead-checkpoint-only pushes excepted) runs
+   a pipeline on the maintainer's self-hosted Argo Workflows instance: it
+   clones the pushed commit, runs `nix flake check`, builds `.#apk`, forces
+   a `--rebuild` and asserts identical `SHA256SUMS`, and runs
+   `scripts/check-public-hygiene.sh` with the generic rules only (the
+   private denylist never leaves the maintainer's machine). Phase 4 status
+   is tracked on the genesis bead and in the maintainer's private
+   infrastructure repository.
 5. **Compatibility notes.** Fold device findings back into the README. Keep a
    short table of tested Android versions and manufacturer builds, with what
    deviated.
