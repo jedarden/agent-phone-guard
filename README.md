@@ -180,7 +180,8 @@ a call from a saved contact.
   this repository inspect the built APK; they do not run it on a device.
 
 See [design notes](docs/notes/design.md), [platform research](docs/research/android-behaviour.md)
-and the [plan](docs/plan/plan.md).
+and the [plan](docs/plan/plan.md). The [reference-device acceptance record](docs/notes/reference-device-acceptance.md)
+distinguishes verified behaviour from the remaining release gates.
 
 ## License
 
