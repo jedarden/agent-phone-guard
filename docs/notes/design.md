@@ -4,10 +4,12 @@
 
 - No activities, no user interface, no network access, no stored data, no logging.
 - Policy is compiled in. There is no runtime configuration channel to tamper with.
-- Restrictions are only added. The code deliberately contains no call that lifts a
-  restriction, clears ownership, removes the administrator, wipes the device or
-  changes its own permissions. `tests/inspect-apk.sh` fails the build if such a
-  reference appears.
+- Ordinary policy options only add restrictions. The default-empty
+  `reenabledAccountTypes` list is the sole exception: an explicit account-type
+  enrollment migration. It is disjoint from `disabledAccountTypes`; simply omitting
+  a block never lifts it. No user restriction is lifted. The code cannot clear
+  ownership, remove the administrator, wipe the device or change its own permissions.
+  APK inspection and stateful host behavior tests protect these boundaries.
 - Not `testOnly`, so the shell cannot casually remove the administrator.
 
 ## Decisions
@@ -20,6 +22,18 @@
   the application-level flag alone did not make components aware on a tested
   device. The policy is re-applied and calls can be screened before the first
   unlock. APK checks require the flags on every component.
+- **Apply updates promptly.** The non-exported boot receiver also handles the
+  protected `MY_PACKAGE_REPLACED` system action. Only boot and own-package updates
+  apply policy; arbitrary actions do not. This makes a signed relock update effective
+  without waiting for reboot, though the operator must still verify actual policy.
+- **Enrollment is supervised and temporary by procedure.** No new UI, exported
+  entry point, runtime configuration, storage or permission is introduced. An
+  enrollment build reenables management for every account of the selected type,
+  not one address, and does not expire. Prepare the higher-code restrictive build
+  first, then restore it immediately on success, cancellation or failure. Calling
+  restrictions remain enabled in both. Owner-initiated AccountManager enrollment
+  could keep the type blocked, but would need a new trusted launch mechanism and
+  still would not enforce an exact address before the authenticator adds it.
 - **Unknown call direction is rejected.** Only calls positively identified as
   outgoing are left alone.
 - **`READ_CONTACTS` is conditional.** It is declared only with the screening

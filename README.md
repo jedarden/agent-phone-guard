@@ -14,18 +14,21 @@ by accident, and is not an absolute barrier.
 |---|---|---|
 | `blockOutgoingCalls` | `true` | Adds the `DISALLOW_OUTGOING_CALLS` user restriction |
 | `disabledAccountTypes` | `[ "com.google" ]` | Disables account management for each listed account type |
+| `reenabledAccountTypes` | `[ ]` | Explicitly reenables management of selected account types for supervised enrollment; must be disjoint from `disabledAccountTypes` |
 | `rejectIncomingCalls` | `true` | Includes a call-screening service that rejects incoming calls offered to it |
-| `versionCode`, `versionName` | `2`, `"0.1.1"` | Raise `versionCode` for each update |
+| `versionCode`, `versionName` | `3`, `"0.2.0"` | Raise `versionCode` for each update |
 
 The restrictions are applied when the administrator is enabled and again at each
-boot (`LOCKED_BOOT_COMPLETED` and `BOOT_COMPLETED`). Applying them repeatedly is
-harmless. Outgoing calls are never refused by the screening service.
+boot (`LOCKED_BOOT_COMPLETED` and `BOOT_COMPLETED`), and after an update of this
+package (`MY_PACKAGE_REPLACED`). Reapplying the same policy is idempotent.
+Outgoing calls are never refused by the screening service.
 
-The app only ever adds restrictions. It has no code that lifts one, gives up device
-ownership, removes the administrator or wipes the device, and it is not marked
-`testOnly`. Building an update with an option turned off therefore does not undo
-what an earlier build applied. A policy added by an update takes effect at the next
-boot.
+Ordinary policy options only add restrictions. Building an update with an option
+turned off, including `disabledAccountTypes = [ ];`, does not undo what an earlier
+build applied. The sole explicit exception is `reenabledAccountTypes`, described
+below. The app has no code that lifts user restrictions, gives up device ownership,
+removes the administrator, wipes the device or grants permissions, and it is not
+marked `testOnly`.
 
 Requires Android 10 (API 29) or later; built against and targeting API 37.
 
@@ -51,7 +54,9 @@ Permissions requested:
   reads contacts.
 
 The device-admin and call-screening components are protected by the usual platform
-binding permissions.
+binding permissions. The non-exported boot receiver also handles the protected
+system broadcast `MY_PACKAGE_REPLACED`, so a same-key policy update applies without
+waiting for a reboot. There is no runtime enrollment entry point or added permission.
 
 ## Build
 
@@ -88,15 +93,46 @@ import source {
   acceptAndroidSdkLicense = true;
   blockOutgoingCalls = true;
   disabledAccountTypes = [ "com.google" ];
+  reenabledAccountTypes = [ ];
   rejectIncomingCalls = true;
-  versionCode = 2;
-  versionName = "0.1.1";
+  versionCode = 3;
+  versionName = "0.2.0";
 }
 ```
 
 The result has a `tools` attribute (also `nix build .#tools`, or `nix develop`)
 providing `apksigner`, `zipalign`, `aapt2` and `d8`. Passing a different nixpkgs
 revision as `pkgs` can change the output bytes.
+
+### Supervised account enrollment
+
+An operator can deliberately open a short enrollment window by building with,
+for example, `disabledAccountTypes = [ ]; reenabledAccountTypes = [ "com.google" ];`.
+Only account types explicitly listed in `reenabledAccountTypes` have management
+reenabled; blocks for other types remain untouched. Account-type entries use only
+letters, digits, `.`, `_` and `-`. A type cannot appear in both lists.
+
+This is **not an account-address allowlist**. All accounts of the selected type
+can be added or removed during the window. The operator must supervise the flow
+and use only the authorized account. Existing accounts remain after management is
+blocked again. Browser sign-ins and accounts of unlisted types are not constrained
+by this policy.
+
+Before opening the window, prepare **both** APKs, signed with the existing key:
+the enrollment build and a normal-policy build with a still-higher `versionCode`.
+Keep outgoing-call blocking and incoming-call screening enabled in both. Have the
+authorized account ready before installing the enrollment build. Verify the policy
+applied, enroll that account, then **immediately install the normal-policy build
+on success, cancellation or failure**. For the default policy, that means
+`disabledAccountTypes = [ "com.google" ]; reenabledAccountTypes = [ ];`.
+Verify account management is blocked, ownership and calling policy remain in place,
+and the account count is expected; reboot and verify persistence. Do not record
+account names or credentials in logs or in this repository.
+
+The enrollment build does not expire or relock itself. A crash or reboot keeps
+applying its permissive account policy until the restrictive update is installed.
+If enrollment cannot finish, restore the normal build before stopping. Device
+acceptance is the operator's separate task; no device actions run from this repository.
 
 ## Sign with your own key
 
@@ -175,9 +211,12 @@ a call from a saved contact.
 - SMS, MMS, mobile data and calls inside internet messaging or voice apps are not
   restricted.
 - Disabling account management stops accounts of the listed types being added or
-  removed through the normal paths. It covers only the listed types.
-- Behaviour can differ between Android versions and manufacturers. The checks in
-  this repository inspect the built APK; they do not run it on a device.
+  removed through the normal paths. It covers only the listed types. Device/profile
+  owners retain a platform exception for AccountManager operations. Explicit
+  enrollment builds temporarily allow all accounts of the reenabled types.
+- Behaviour can differ between Android versions and manufacturers. Repository
+  checks inspect the built APK and exercise policy with a fake platform; they do
+  not run it on a device.
 
 See [design notes](docs/notes/design.md), [platform research](docs/research/android-behaviour.md)
 and the [plan](docs/plan/plan.md). The [reference-device acceptance record](docs/notes/reference-device-acceptance.md)

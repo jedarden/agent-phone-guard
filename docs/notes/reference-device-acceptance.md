@@ -7,6 +7,10 @@ already-selected `ANDROID_SERIAL`; every result is from the reference device,
 not an emulator. No emergency or real third-party outgoing call was placed.
 
 Source implementation: `adfd9c059500fa5a8cb755e2a3a147973e9abae4`.
+This historical record covers the original additive implementation. The newer
+explicit enrollment exception and own-package-update receiver have host/artifact
+checks only here; their device acceptance must be recorded by the operator's
+separate deployment task. These earlier results do not prove the newer behavior.
 Plan: [acceptance scenarios 1–7](../plan/plan.md#acceptance-scenarios).
 
 ```bash

@@ -18,6 +18,6 @@
         tools = apk.tools;
       };
       devShells.${system}.default = pkgs.mkShellNoCC { packages = [ apk.tools ]; };
-      checks.${system} = import ./tests/variants.nix { inherit build; };
+      checks.${system} = import ./tests/variants.nix { inherit build pkgs; };
     };
 }

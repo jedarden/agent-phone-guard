@@ -5,7 +5,8 @@ GitHub Actions). A run:
 
 1. checks out the pushed commit,
 2. `nix flake check` — builds every variant in `tests/variants.nix`; each
-   variant's checkPhase runs `tests/inspect-apk.sh`,
+   variant's checkPhase runs `tests/inspect-apk.sh` and stateful host policy and
+   broadcast-action tests; configuration checks reject invalid/overlapping types,
 3. `nix build .#apk` — pins the build-emitted `SHA256SUMS`,
 4. `nix build .#apk --rebuild` — forces the same derivations to build again
    and fails unless `SHA256SUMS` is byte-identical (reproducibility),

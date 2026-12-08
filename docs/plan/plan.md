@@ -18,6 +18,8 @@ In scope:
 
 - Blocking ordinary outgoing calls (`DISALLOW_OUTGOING_CALLS`).
 - Disabling account management for a build-time list of account types.
+- Explicitly reenable selected account types for a supervised enrollment window,
+  then restore the restrictive policy with a higher-code same-key update.
 - Optionally rejecting incoming calls through a call-screening service.
 - A reproducible, unsigned build, with static checks on the produced APK.
 - Documentation for provisioning, verification, updates and removal.
@@ -43,7 +45,7 @@ no physical access. Within that boundary:
 | Place a non-emergency call (dialer, `tel:` link, `am start -a CALL`) | Refused | User restriction set by the device owner |
 | Remove the app (`pm uninstall`, `pm disable-user`, `dpm remove-active-admin`) | Refused | Active device owner, not `testOnly` |
 | Remove ownership through the app itself | Impossible | No such code path; enforced by `tests/inspect-apk.sh` |
-| Add or remove an account of a listed type | Refused | `setAccountManagementDisabled` |
+| Add or remove an account of a disabled type through ordinary paths | Refused outside an explicit enrollment window | `setAccountManagementDisabled`; platform owners retain an exception |
 | Answer or receive an ordinary incoming call | Rejected, if screening is on | `CallScreeningService` |
 | Revoke the screening role or the contacts grant | **Possible** | `cmd role`, `pm revoke`; documented as weaker |
 | Send SMS, use data, call inside internet messaging or voice apps | Not restricted | Out of scope |
@@ -75,18 +77,28 @@ pass or fail. A green build alone never counts as acceptance.
 5. **Persistence.** After a reboot, scenarios 1–4 still hold. This includes
    before the first unlock, because components are direct-boot aware.
 6. **Additive updates.** An update signed with the same key, built with an
-   option turned off, does not lift what an earlier build applied. Oracle:
+   ordinary option turned off, does not lift what an earlier build applied.
+   An empty disabled list alone never unlocks account management. Oracle:
    restriction state after the update and a reboot.
 7. **Reproducibility.** `nix build .#apk --rebuild` produces identical bytes,
    and `nix flake check` passes for the default and variant policies.
+8. **Explicit supervised enrollment and relock.** Prepare enrollment and
+   higher-code normal-policy builds, signed with the existing key. Reenabling a
+   selected account type permits management of that entire type; other existing
+   account blocks and calling policy remain unchanged. After the designated account
+   is enrolled, or enrollment is canceled or fails, immediately install the normal
+   restrictive build. Oracle: actual device policy after each own-package update,
+   account count and blocked add-account UI after relock and reboot. No account
+   names or credentials belong in the acceptance record. Repository work verifies
+   host transitions and compiled artifacts only; device checks run separately.
 
 ## Architecture
 
 | Component | Role |
 |---|---|
 | `AdminReceiver` | Device administrator; applies the policy once ownership is recorded |
-| `BootReceiver` | Re-applies the policy at locked boot and after unlock |
-| `PolicyApplier` | The only code that changes device policy; additive and idempotent |
+| `BootReceiver` | Re-applies policy at locked boot, after unlock and after own-package updates; non-exported |
+| `PolicyApplier` | The only policy writer; idempotent, additive except for explicit account-type enrollment |
 | `RejectCallScreeningService` | Optional; rejects incoming calls offered for screening |
 | `PolicyConfig` | Generated from build arguments |
 | `package.nix` | Gradle-free unsigned APK build and host tools |
@@ -95,7 +107,9 @@ pass or fail. A green build alone never counts as acceptance.
 The lifecycle runs: `adb install`, then `dpm set-device-owner`. The platform
 enables the administrator before it records ownership, so `onEnabled` waits for
 ownership for up to eight seconds and then applies the policy. Every boot applies
-it again. Policy changes are never reversed in code.
+it again, as does `MY_PACKAGE_REPLACED` after a signed update. Ordinary options
+never reverse earlier policy; only types in `reenabledAccountTypes` have management
+explicitly reenabled. There is no runtime enrollment entry point.
 
 ## Data model
 
@@ -103,6 +117,8 @@ The only data is the compile-time policy:
 
 - `blockOutgoingCalls` (boolean)
 - `disabledAccountTypes` (list of strings)
+- `reenabledAccountTypes` (default-empty list of strings, disjoint from disabled
+  types, same restricted syntax; the explicit enrollment exception)
 - `rejectIncomingCalls` (boolean)
 - `versionCode`, `versionName`
 
@@ -133,14 +149,23 @@ nothing at runtime.
   - every component is direct-boot aware;
   - none of the forbidden policy-lifting references appear.
 - **Variant builds** (`tests/variants.nix`): each option on and off.
+- **Host behavior**: compile the real PolicyApplier, BootReceiver and generated
+  PolicyConfig against a stateful fake platform in every variant. Verify prior
+  account/call blocks survive ordinary options being off, only explicitly selected
+  account management is reenabled, calls remain restricted, non-owners do nothing,
+  and only boot or own-package-update actions apply policy.
+- **Configuration validation**: reject invalid account types and intersecting
+  disabled/reenabled lists. Include an explicit enrollment APK variant. Inspect
+  the compiled manifest's non-exported receiver and update action.
 - **Device acceptance:** scenarios 1–6 on a real reference device that is a
   dedicated test phone, never a phone anyone depends on. Record each result
   with the exact commands and outputs.
   - The checks that need a SIM wait for a SIM to be inserted.
   - Never dial an emergency number or a real third-party number.
 - **Inner-loop budget:** `nix flake check` should stay under a few minutes on a
-  warm store. Run device acceptance after each change to `PolicyApplier`, the
-  manifest or the screening service. Documentation-only changes don't need it.
+  warm store. Device acceptance after changes to `PolicyApplier`, the manifest or
+  the screening service is a separate operator deployment task; no device actions
+  run from this repository. Documentation-only changes don't need it.
 
 ## Security and privacy
 
@@ -165,7 +190,14 @@ nothing at runtime.
   `dumpsys device_policy`, the screening-role holders, and the contacts grant.
   Then run the behavioural scenarios.
 - **Update:** build with a higher `versionCode`, sign with the same key, and
-  `adb install -r`. New restrictions apply at the next boot.
+  `adb install -r`. Policy applies on `MY_PACKAGE_REPLACED`; verify actual state,
+  then reboot and verify persistence.
+- **Enrollment:** prepare both signed APKs before opening the window; retain
+  calling restrictions and restore the higher-code restrictive build immediately
+  on success, cancellation or failure. The selected account type is open to all
+  accounts during the window; no address allowlist is claimed. The permissive build
+  persists across reboots and never expires automatically. Existing accounts remain
+  after relock. Unlisted account types and browser sessions are outside this policy.
 - **Remove:** a factory reset only. It wipes the whole device.
 - **Troubleshoot `set-device-owner` failures:**
   - accounts present (remove them before provisioning, or don't provision);
@@ -179,8 +211,9 @@ nothing at runtime.
    README, design notes and platform research.
 2. **Reference-device acceptance.** Scenarios 1–6 on a dedicated test phone,
    including the SIM-dependent call checks.
-3. **Publish.** Make the Forgejo repository public, set up the GitHub push
-   mirror, and tag `v0.1.1` once phase 2 results are recorded.
+3. **Publish.** The Forgejo repository is public with a GitHub push mirror.
+   Tag the current release only once its required device acceptance is recorded;
+   older acceptance records do not prove later policy or manifest changes.
 4. **CI.** Every push to `main` (bead-checkpoint-only pushes excepted) runs
    a pipeline on the maintainer's self-hosted Argo Workflows instance: it
    clones the pushed commit, runs `nix flake check`, builds `.#apk`, forces
@@ -201,6 +234,7 @@ nothing at runtime.
 | The screening role is moved away by automation | Documented as reversible. The outgoing block does not depend on it |
 | Signing key lost | Documented: no updates possible; a factory reset is required to replace the app |
 | Signing key reachable by the automation | Documented key custody; key kept off the device and the automation host |
+| Enrollment build left installed or wrong account selected | Prepare relock first; supervise the whole window and restore on every outcome; verify policy and account count |
 | A future Android release changes `set-device-owner` from the shell | Pinned SDK target; open question; re-test on each major release |
 | Mistaken for stalkerware | No data access; plain privacy section; permissions minimal and justified |
 

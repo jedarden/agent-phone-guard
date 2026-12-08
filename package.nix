@@ -2,14 +2,15 @@
   # The Android SDK is unfree. Set this to true to accept its license. When false,
   # `pkgs` must already be configured to accept it.
 , acceptAndroidSdkLicense ? false
-  # Policy compiled into the APK. The app only ever adds restrictions: building with
-  # an option turned off does not lift what an earlier build applied.
+  # Ordinary policy options only add restrictions. Enrollment is a separate,
+  # explicit account-management exception, never inferred from an omitted block.
 , blockOutgoingCalls ? true
 , disabledAccountTypes ? [ "com.google" ]
+, reenabledAccountTypes ? [ ]
 , rejectIncomingCalls ? true
   # Raise versionCode for every update installed over an existing one.
-, versionCode ? 2
-, versionName ? "0.1.1"
+, versionCode ? 3
+, versionName ? "0.2.0"
 }:
 
 let
@@ -58,7 +59,7 @@ let
   accountTypeIsValid = type:
     builtins.isString type && builtins.match "[A-Za-z0-9_.-]+" type != null;
 
-  policy = { inherit blockOutgoingCalls disabledAccountTypes rejectIncomingCalls; };
+  policy = { inherit blockOutgoingCalls disabledAccountTypes reenabledAccountTypes rejectIncomingCalls; };
 
   policyConfig = pkgs.writeText "PolicyConfig.java" ''
     package io.github.jedarden.agentphoneguard;
@@ -68,6 +69,8 @@ let
         static final boolean BLOCK_OUTGOING_CALLS = ${lib.boolToString blockOutgoingCalls};
         static final String[] DISABLED_ACCOUNT_TYPES = {
     ${lib.concatMapStrings (type: "        \"${type}\",\n") disabledAccountTypes}    };
+        static final String[] REENABLED_ACCOUNT_TYPES = {
+    ${lib.concatMapStrings (type: "        \"${type}\",\n") reenabledAccountTypes}    };
 
         private PolicyConfig() {}
     }
@@ -78,6 +81,10 @@ assert builtins.isBool blockOutgoingCalls;
 assert builtins.isBool rejectIncomingCalls;
 assert lib.assertMsg (lib.all accountTypeIsValid disabledAccountTypes)
   "disabledAccountTypes entries may contain only letters, digits, '.', '_' and '-'";
+assert lib.assertMsg (lib.all accountTypeIsValid reenabledAccountTypes)
+  "reenabledAccountTypes entries may contain only letters, digits, '.', '_' and '-'";
+assert lib.assertMsg (lib.intersectLists disabledAccountTypes reenabledAccountTypes == [ ])
+  "disabledAccountTypes and reenabledAccountTypes must be disjoint";
 assert lib.assertMsg (builtins.isInt versionCode && versionCode > 0)
   "versionCode must be a positive integer";
 assert lib.assertMsg (builtins.match "[A-Za-z0-9_.+-]+" versionName != null)
@@ -138,6 +145,10 @@ pkgs.stdenvNoCC.mkDerivation {
     runHook preCheck
     bash ${./tests/inspect-apk.sh} unsigned.apk ${buildTools} \
       ${lib.boolToString rejectIncomingCalls} ${toString targetSdk}
+    bash ${./tests/host-behavior.sh} ${./tests/java} java \
+      ${lib.boolToString blockOutgoingCalls} \
+      ${lib.escapeShellArg (lib.concatStringsSep "," disabledAccountTypes)} \
+      ${lib.escapeShellArg (lib.concatStringsSep "," reenabledAccountTypes)}
     runHook postCheck
   '';
 

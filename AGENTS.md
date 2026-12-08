@@ -22,10 +22,15 @@ Treat each commit, bead note and file as published the moment you push.
 
 ## Engineering rules
 
-- The app only ever **adds** restrictions. Never add code that lifts a
-  restriction, clears device ownership, removes the administrator, wipes the
-  device or grants the app permissions. `tests/inspect-apk.sh` enforces this;
-  never weaken it.
+- Ordinary policy options only **add** restrictions. The sole lifting exception
+  is an explicit, default-empty compile-time `reenabledAccountTypes` list for an
+  operator-authorized, supervised enrollment window. It must be disjoint from
+  `disabledAccountTypes`; never infer an unlock from an omitted block. This is
+  account-type management, not an address allowlist. Keep calls restricted and
+  document immediate same-key relock on success, cancellation or failure.
+- Never clear device ownership, remove the administrator, wipe the device, lift
+  user restrictions or grant the app permissions. Keep `tests/inspect-apk.sh`'s
+  protections and the meaningful policy-behavior tests intact.
 - Keep it UI-less, network-less and data-less. Every new permission or
   component must be justified in the README's Privacy section.
 - Keep the build Gradle-free and reproducible. `nix build .#apk --rebuild` must

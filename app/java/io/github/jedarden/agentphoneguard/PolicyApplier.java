@@ -5,7 +5,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.os.UserManager;
 
-/** Applies the build-time policy. It only adds restrictions, so repeating it is harmless. */
+/** Applies the build-time policy, including only explicitly requested enrollment exceptions. */
 final class PolicyApplier {
     private PolicyApplier() {}
 
@@ -21,6 +21,9 @@ final class PolicyApplier {
         }
         for (String accountType : PolicyConfig.DISABLED_ACCOUNT_TYPES) {
             manager.setAccountManagementDisabled(admin, accountType, true);
+        }
+        for (String accountType : PolicyConfig.REENABLED_ACCOUNT_TYPES) {
+            manager.setAccountManagementDisabled(admin, accountType, false);
         }
         return true;
     }
